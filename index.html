@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>專案甘特圖工具</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d0f14;--surface:#161922;--surface2:#1e2330;--border:#2a3045;
+    --accent:#5b8af5;--red:#f55b5b;--text:#e8ecf4;
+    --text-dim:#6b7a99;--text-muted:#3d4a66;
+    --today:rgba(91,138,245,0.18);--row-h:44px;--header-h:88px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Noto Sans TC',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  .app-shell{display:flex;flex:1;overflow:hidden;}
+
+  /* ── Sidebar ── */
+  .proj-sidebar{width:210px;background:#10121a;border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+  .sidebar-head{padding:16px 14px 12px;border-bottom:1px solid var(--border);}
+  .sidebar-logo{font-size:11px;font-weight:700;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-bottom:12px;}
+  .sidebar-label{font-size:10px;letter-spacing:1.5px;color:var(--text-muted);text-transform:uppercase;}
+  .view-toggle{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);}
+  .vtbtn{flex:1;padding:5px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-family:inherit;font-size:11px;cursor:pointer;transition:all .15s;text-align:center;}
+  .vtbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .proj-list{flex:1;overflow-y:auto;padding:6px 0;}
+  .proj-list::-webkit-scrollbar{width:3px;}
+  .proj-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  .proj-tab{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;transition:background .15s;border-left:3px solid transparent;user-select:none;}
+  .proj-tab:hover{background:rgba(91,138,245,.07);}
+  .proj-tab.active{background:rgba(91,138,245,.13);border-left-color:var(--accent);}
+  .proj-tab-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .proj-tab-name{flex:1;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-dim);}
+  .proj-tab.active .proj-tab-name{color:var(--text);}
+  .proj-tab-del{opacity:0;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;padding:0 2px;transition:opacity .15s,color .15s;line-height:1;}
+  .proj-tab:hover .proj-tab-del{opacity:1;}
+  .proj-tab-del:hover{color:var(--red);}
+  .add-proj-btn{margin:8px 12px 12px;padding:8px;border:1px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-dim);font-family:inherit;font-size:12px;cursor:pointer;transition:all .2s;text-align:center;}
+  .add-proj-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  /* ── Main ── */
+  .main-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+  .topbar{display:flex;align-items:center;flex-shrink:0;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap;}
+  .proj-field{display:flex;flex-direction:column;gap:2px;}
+  .proj-field label{font-size:9px;letter-spacing:2px;color:var(--text-dim);text-transform:uppercase;}
+  .proj-field input{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;font-weight:500;padding:5px 9px;border-radius:6px;outline:none;width:140px;transition:border-color .2s;}
+  .proj-field input:focus{border-color:var(--accent);}
+  .date-sep{color:var(--text-dim);font-size:12px;padding-top:16px;}
+  .topbar-actions{margin-left:auto;display:flex;gap:8px;}
+  .btn{padding:6px 14px;border-radius:7px;border:none;cursor:pointer;font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.5px;transition:all .2s;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:#7aa3f7;transform:translateY(-1px);}
+  .btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border);}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+  .btn-sm{padding:4px 11px;font-size:11px;border-radius:6px;}
+
+  /* ── Workspace ── */
+  .workspace{display:flex;flex:1;overflow:hidden;}
+
+  /* ── Left panel ── */
+  .left-panel{width:380px;min-width:300px;background:var(--surface);border-right:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;}
+  .panel-header{height:var(--header-h);display:flex;align-items:flex-end;padding:0 10px 10px;border-bottom:1px solid var(--border);background:var(--surface2);gap:4px;}
+  .col-label{font-size:9px;letter-spacing:1.5px;color:var(--text-dim);text-transform:uppercase;}
+  .col-name{flex:1;}
+  .col-sm{width:68px;text-align:center;flex-shrink:0;}
+  .items-list{flex:1;overflow-y:auto;}
+  .items-list::-webkit-scrollbar{width:4px;}
+  .items-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+  /* project section (all-view) */
+  .proj-section-hd{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;background:#10121a;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;}
+  .proj-section-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+  .proj-section-name{flex:1;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);}
+  .proj-section-chev{font-size:10px;color:var(--text-muted);transition:transform .2s;}
+  .proj-section-chev.open{transform:rotate(90deg);}
+  .proj-section-add{background:transparent;border:none;color:var(--accent);font-size:14px;cursor:pointer;padding:0 6px;opacity:0;transition:opacity .15s;}
+  .proj-section-hd:hover .proj-section-add{opacity:1;}
+
+  /* group */
+  .group-block{border-bottom:1px solid var(--border);}
+  .group-row{display:flex;align-items:center;height:var(--row-h);padding:0 8px 0 10px;background:var(--surface2);cursor:pointer;user-select:none;gap:6px;}
+  .group-row:hover{background:#222840;}
+  .group-chev{color:var(--text-dim);font-size:10px;transition:transform .2s;width:12px;flex-shrink:0;}
+  .group-chev.open{transform:rotate(90deg);}
+  .group-name-inp{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:text;min-width:0;}
+  .gadd-btn{opacity:0;transition:opacity .2s;background:transparent;border:none;color:var(--accent);cursor:pointer;font-size:15px;line-height:1;padding:0 3px;}
+  .group-row:hover .gadd-btn{opacity:1;}
+
+  /* item */
+  .item-row{display:flex;align-items:center;height:var(--row-h);padding:0 6px 0 22px;border-bottom:1px solid rgba(42,48,69,.5);transition:background .15s;gap:5px;}
+  .item-row:hover{background:rgba(91,138,245,.06);}
+  .item-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;cursor:pointer;transition:transform .15s;}
+  .item-dot:hover{transform:scale(1.4);}
+  .item-name-wrap{flex:1;min-width:0;}
+  .item-name{width:100%;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text;}
+  .item-name::placeholder{color:var(--text-muted);}
+  .item-cell{width:68px;flex-shrink:0;}
+  .item-cell input{width:100%;background:transparent;border:none;outline:none;color:var(--text-dim);font-family:'DM Mono',monospace;font-size:10px;text-align:center;cursor:text;border-radius:4px;padding:2px 3px;transition:background .15s,color .15s;}
+  .item-cell input:focus{background:var(--surface2);color:var(--text);}
+  .item-cell input::placeholder{color:var(--text-muted);}
+  .item-del{width:20px;height:20px;border-radius:4px;background:transparent;border:none;color:var(--text-muted);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s,color .15s;flex-shrink:0;}
+  .item-row:hover .item-del{opacity:1;}
+  .item-del:hover{color:var(--red);}
+  .add-grp-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;color:var(--text-dim);font-size:12px;cursor:pointer;border:none;background:transparent;font-family:inherit;width:100%;transition:color .15s;}
+  .add-grp-btn:hover{color:var(--accent);}
+
+  /* ── Right/chart ── */
+  .right-panel{flex:1;overflow-x:auto;overflow-y:auto;position:relative;}
+  .right-panel::-webkit-scrollbar{height:8px;width:4px;}
+  .right-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .chart-inner{min-width:max-content;position:relative;}
+  .chart-header{height:var(--header-h);background:var(--surface2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;display:flex;flex-direction:column;}
+  .month-row{display:flex;height:36px;border-bottom:1px solid var(--border);}
+  .month-cell{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--accent);text-transform:uppercase;border-right:1px solid var(--border);}
+  .day-row{display:flex;height:52px;align-items:flex-end;padding-bottom:8px;}
+  .day-cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;border-right:1px solid var(--border);}
+  .day-cell.weekend{background:rgba(30,35,48,.6);}
+  .day-cell.today{background:var(--today);}
+  .day-num{font-weight:600;font-size:13px;color:var(--text-dim);line-height:1;font-family:'DM Mono',monospace;}
+  .day-name{font-size:9px;color:var(--text-muted);letter-spacing:1px;font-family:'DM Mono',monospace;}
+  .day-cell.today .day-num{color:var(--accent);}
+  .day-cell.weekend .day-num{color:var(--text-muted);}
+  .chart-proj-hd{height:34px;background:#10121a;border-bottom:1px solid var(--border);position:relative;}
+  .chart-group-hd{height:var(--row-h);background:var(--surface2);border-bottom:1px solid var(--border);position:relative;}
+  .chart-item-row{height:var(--row-h);border-bottom:1px solid rgba(42,48,69,.4);position:relative;transition:background .15s;}
+  .chart-item-row:hover{background:rgba(91,138,245,.04);}
+  .grid-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(42,48,69,.5);pointer-events:none;z-index:1;}
+  .grid-line.weekend{background:rgba(42,48,69,.8);}
+  .grid-line.today-line{background:var(--accent);opacity:.5;width:2px;z-index:2;}
+  .bar-wrap{position:absolute;top:7px;bottom:7px;border-radius:6px;overflow:hidden;cursor:pointer;z-index:10;transition:filter .15s,transform .15s;}
+  .bar-wrap:hover{filter:brightness(1.15);transform:scaleY(1.06);}
+  .bar-inner{position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;padding:0 8px;overflow:hidden;}
+  .bar-text{font-size:11px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.4);}
+  .bar-resize{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:11;}
+  .bar-resize-left{left:0;}
+  .bar-resize-right{right:0;}
+
+  /* ── Popups ── */
+  .color-popup{position:fixed;z-index:999;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;width:140px;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:fadeIn .15s ease;}
+  .color-swatch{width:24px;height:24px;border-radius:6px;cursor:pointer;transition:transform .15s;border:2px solid transparent;}
+  .color-swatch:hover{transform:scale(1.2);}
+  .color-swatch.active{border-color:#fff;}
+  .date-popup{position:fixed;z-index:999;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:fadeIn .15s ease;min-width:230px;}
+  .date-popup label{font-size:10px;letter-spacing:1.5px;color:var(--text-dim);text-transform:uppercase;display:block;margin-bottom:4px;}
+  .date-popup input[type=date]{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:6px 10px;border-radius:6px;outline:none;margin-bottom:10px;transition:border-color .2s;}
+  .date-popup input[type=date]:focus{border-color:var(--accent);}
+  .cascade-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;user-select:none;}
+  .cascade-row input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;}
+  .cascade-row span{font-size:11px;color:var(--text-dim);}
+  .dp-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+  /* ── Modal ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease;}
+  .modal{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:26px;width:380px;box-shadow:0 16px 48px rgba(0,0,0,.6);}
+  .modal h3{font-size:14px;font-weight:700;letter-spacing:1px;margin-bottom:18px;}
+  .modal-field{margin-bottom:13px;}
+  .modal-field label{font-size:10px;letter-spacing:1.5px;color:var(--text-dim);text-transform:uppercase;display:block;margin-bottom:5px;}
+  .modal-field input{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:7px 11px;border-radius:8px;outline:none;transition:border-color .2s;}
+  .modal-field input:focus{border-color:var(--accent);}
+  .modal-row{display:flex;gap:10px;}
+  .modal-row .modal-field{flex:1;}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;}
+
+  /* ── Summary ── */
+  .summary-bar{padding:7px 16px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text-dim);flex-shrink:0;}
+  .summary-item{display:flex;align-items:center;gap:5px;}
+  .summary-dot{width:7px;height:7px;border-radius:50%;}
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--text-dim);}
+  .empty-state p{font-size:13px;}
+
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Sidebar -->
+  <div class="proj-sidebar">
+    <div class="sidebar-head">
+      <div class="sidebar-logo">Gantt</div>
+      <div class="sidebar-label">專案列表</div>
+    </div>
+    <div class="view-toggle">
+      <button class="vtbtn" id="vt-single" onclick="setView('single')">單一</button>
+      <button class="vtbtn active" id="vt-all" onclick="setView('all')">全部</button>
+    </div>
+    <div class="proj-list" id="proj-list"></div>
+    <button class="add-proj-btn" onclick="openModal()">＋ 新增專案</button>
+  </div>
+
+  <!-- Main -->
+  <div class="main-area" id="main-area">
+    <div class="empty-state"><p>尚無專案，請從左側新增</p><button class="btn btn-primary" onclick="openModal()">＋ 新增第一個專案</button></div>
+  </div>
+
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="proj-modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3>新增專案</h3>
+    <div class="modal-field"><label>專案名稱</label><input type="text" id="m-name" placeholder="例：7/14 美好生活節"></div>
+    <div class="modal-field"><label>專案負責人</label><input type="text" id="m-owner" placeholder="姓名"></div>
+    <div class="modal-row">
+      <div class="modal-field"><label>走期開始</label><input type="date" id="m-start"></div>
+      <div class="modal-field"><label>走期結束</label><input type="date" id="m-end"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('proj-modal').style.display='none'">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="createProject()">建立專案</button>
+    </div>
+  </div>
+</div>
+
+<!-- Popups -->
+<div id="color-popup" class="color-popup" style="display:none"></div>
+<div id="date-popup" class="date-popup" style="display:none">
+  <label>開始日期</label><input type="date" id="dp-start">
+  <label>結束日期</label><input type="date" id="dp-end">
+  <label class="cascade-row"><input type="checkbox" id="dp-cascade" checked><span>同分組後續項目連動位移</span></label>
+  <div class="dp-actions">
+    <button class="btn btn-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-dim)" onclick="closePopups()">取消</button>
+    <button class="btn btn-sm btn-primary" onclick="applyDatePopup()">套用</button>
+  </div>
+</div>
+
+<script>
+const COLORS=['#5b8af5','#f5815b','#5bf5b8','#f5d05b','#f55bbc','#a55bf5','#5bf5e8','#f5a35b','#f55b5b','#8af55b','#f0c040','#60c8f0'];
+const PROJ_COLORS=['#5b8af5','#f5815b','#5bf5b8','#f5d05b','#f55bbc','#a55bf5','#f55b5b','#8af55b'];
+const DAY_NAMES=['日','一','二','三','四','五','六'];
+const MONTH_NAMES=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const DAY_W=36;
+
+let projects=[], activeId=null, viewMode='all';
+let npid=1, ngid=1, niid=1;
+let drag=null, colorTarget=null, dateTarget=null;
+
+const fmt=d=>d.toISOString().slice(0,10);
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const offset=(d,n)=>{const r=new Date(d);r.setDate(r.getDate()+n);return fmt(r);};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const getP=id=>projects.find(p=>p.id===id);
+const activeP=()=>getP(activeId);
+
+// ── view ──
+function setView(v){
+  viewMode=v;
+  document.getElementById('vt-single').classList.toggle('active',v==='single');
+  document.getElementById('vt-all').classList.toggle('active',v==='all');
+  renderAll();
+}
+
+// ── modal ──
+function openModal(){
+  const t=new Date(),s=new Date(t);s.setDate(1);
+  const e=new Date(t);e.setMonth(e.getMonth()+2);e.setDate(0);
+  document.getElementById('m-name').value='';
+  document.getElementById('m-owner').value='';
+  document.getElementById('m-start').value=fmt(s);
+  document.getElementById('m-end').value=fmt(e);
+  document.getElementById('proj-modal').style.display='flex';
+  setTimeout(()=>document.getElementById('m-name').focus(),80);
+}
+function createProject(){
+  const name=document.getElementById('m-name').value.trim()||'未命名專案';
+  const owner=document.getElementById('m-owner').value.trim();
+  const s=document.getElementById('m-start').value,e=document.getElementById('m-end').value;
+  if(!s||!e||s>e){alert('請確認走期日期');return;}
+  const color=PROJ_COLORS[projects.length%PROJ_COLORS.length];
+  projects.push({id:npid++,name,owner,rangeStart:s,rangeEnd:e,color,groups:[],collapsed:false});
+  document.getElementById('proj-modal').style.display='none';
+  activeId=projects[projects.length-1].id;
+  renderAll();
+}
+function deleteProject(id){
+  if(!confirm('確定刪除此專案？'))return;
+  projects=projects.filter(p=>p.id!==id);
+  if(activeId===id)activeId=projects.length?projects[projects.length-1].id:null;
+  renderAll();
+}
+
+// ── group/item ──
+function addGroup(pid){
+  const p=getP(pid);if(!p)return;
+  p.groups.push({id:ngid++,name:'新分組',color:COLORS[p.groups.length%COLORS.length],collapsed:false,items:[]});
+  renderAll();
+}
+function addItem(pid,gid){
+  const p=getP(pid),g=p&&p.groups.find(g=>g.id===gid);if(!g)return;
+  const s=p.rangeStart,e=offset(parse(s),6);
+  g.items.push({id:niid++,name:'新項目',issuer:'',owner:'',start:s,end:e,color:g.color});
+  renderAll();
+}
+function delItem(pid,gid,iid){
+  const p=getP(pid),g=p&&p.groups.find(g=>g.id===gid);
+  if(g){g.items=g.items.filter(i=>i.id!==iid);renderAll();}
+}
+function delGroup(pid,gid){
+  const p=getP(pid);
+  if(p){p.groups=p.groups.filter(g=>g.id!==gid);renderAll();}
+}
+function toggleGroup(pid,gid){
+  const p=getP(pid),g=p&&p.groups.find(g=>g.id===gid);
+  if(g){g.collapsed=!g.collapsed;renderAll();}
+}
+function toggleProj(pid){
+  const p=getP(pid);if(p){p.collapsed=!p.collapsed;renderAll();}
+}
+
+// ── cascade: shift items after index by ddays ──
+function cascadeShift(g,fromIdx,ddays){
+  for(let i=fromIdx+1;i<g.items.length;i++){
+    g.items[i].start=offset(parse(g.items[i].start),ddays);
+    g.items[i].end=offset(parse(g.items[i].end),ddays);
+  }
+}
+
+// ── chart range ──
+function getRange(){
+  const src=viewMode==='all'?projects:(activeP()?[activeP()]:[]);
+  if(!src.length)return null;
+  let s=src[0].rangeStart,e=src[0].rangeEnd;
+  src.forEach(p=>{if(p.rangeStart<s)s=p.rangeStart;if(p.rangeEnd>e)e=p.rangeEnd;});
+  return{start:s,end:e};
+}
+
+// ── master render ──
+function renderAll(){
+  renderSidebar();
+  const main=document.getElementById('main-area');
+  if(!projects.length){
+    main.innerHTML='<div class="empty-state"><p>尚無專案，請從左側新增</p><button class="btn btn-primary" onclick="openModal()">＋ 新增第一個專案</button></div>';
+    return;
+  }
+  if(viewMode==='single'&&!activeP()){
+    main.innerHTML='<div class="empty-state"><p>請從左側選擇專案</p></div>';
+    return;
+  }
+
+  let topbarHTML='';
+  if(viewMode==='single'){
+    const p=activeP();
+    topbarHTML=`<div class="topbar">
+      <div class="proj-field"><label>專案名稱</label><input id="tb-name" value="${esc(p.name)}" style="width:155px"></div>
+      <div class="proj-field"><label>專案負責人</label><input id="tb-owner" value="${esc(p.owner)}" placeholder="負責人姓名"></div>
+      <div class="proj-field"><label>走期開始</label><input type="date" id="tb-start" value="${p.rangeStart}"></div>
+      <span class="date-sep">→</span>
+      <div class="proj-field"><label>走期結束</label><input type="date" id="tb-end" value="${p.rangeEnd}"></div>
+      <div class="topbar-actions"><button class="btn btn-ghost" onclick="exportCSV()">匯出 CSV</button></div>
+    </div>`;
+  } else {
+    topbarHTML=`<div class="topbar">
+      <span style="font-size:12px;color:var(--text-dim)">顯示所有專案 · ${projects.length} 個</span>
+      <div class="topbar-actions"><button class="btn btn-ghost" onclick="exportAllCSV()">匯出全部 CSV</button></div>
+    </div>`;
+  }
+
+  const addGrpFooter=viewMode==='single'&&activeP()?`<button class="add-grp-btn" onclick="addGroup(${activeP().id})">＋ 新增分組</button>`:'';
+
+  main.innerHTML=`
+    ${topbarHTML}
+    <div class="workspace">
+      <div class="left-panel">
+        <div class="panel-header">
+          <span class="col-label col-name">專案項目</span>
+          <span class="col-label col-sm">發單人</span>
+          <span class="col-label col-sm">負責人</span>
+        </div>
+        <div class="items-list" id="items-list"></div>
+        ${addGrpFooter}
+      </div>
+      <div class="right-panel" id="right-panel">
+        <div class="chart-inner" id="chart-inner">
+          <div class="chart-header" id="chart-header"></div>
+          <div class="chart-body" id="chart-body"></div>
+        </div>
+      </div>
+    </div>
+    <div class="summary-bar" id="summary-bar"></div>
+  `;
+
+  if(viewMode==='single'){
+    const p=activeP();
+    document.getElementById('tb-name').addEventListener('input',ev=>{p.name=ev.target.value;renderSidebar();});
+    document.getElementById('tb-owner').addEventListener('input',ev=>{p.owner=ev.target.value;renderSummary();});
+    document.getElementById('tb-start').addEventListener('change',ev=>{p.rangeStart=ev.target.value;renderChart();});
+    document.getElementById('tb-end').addEventListener('change',ev=>{p.rangeEnd=ev.target.value;renderChart();});
+  }
+
+  const rp=document.getElementById('right-panel'),il=document.getElementById('items-list');
+  rp.addEventListener('scroll',()=>{il.scrollTop=rp.scrollTop;});
+  il.addEventListener('scroll',()=>{rp.scrollTop=il.scrollTop;});
+
+  renderLeft();
+  renderChart();
+  renderSummary();
+}
+
+// ── sidebar ──
+function renderSidebar(){
+  const list=document.getElementById('proj-list');
+  list.innerHTML='';
+  projects.forEach(p=>{
+    const t=document.createElement('div');
+    t.className='proj-tab'+(p.id===activeId?' active':'');
+    t.innerHTML=`<div class="proj-tab-dot" style="background:${p.color}"></div><span class="proj-tab-name">${esc(p.name)}</span><button class="proj-tab-del" onclick="event.stopPropagation();deleteProject(${p.id})">✕</button>`;
+    t.addEventListener('click',()=>{activeId=p.id;if(viewMode==='single')renderAll();else renderSidebar();});
+    list.appendChild(t);
+  });
+}
+
+// ── left panel ──
+function renderLeft(){
+  const list=document.getElementById('items-list');if(!list)return;
+  list.innerHTML='';
+  const src=viewMode==='all'?projects:(activeP()?[activeP()]:[]);
+
+  src.forEach(p=>{
+    // all-view project header
+    if(viewMode==='all'){
+      const ph=document.createElement('div');ph.className='proj-section-hd';
+      ph.innerHTML=`<div class="proj-section-dot" style="background:${p.color}"></div><span class="proj-section-name">${esc(p.name)}</span><button class="proj-section-add" title="新增分組">＋</button><span class="proj-section-chev ${p.collapsed?'':'open'}">▶</span>`;
+      ph.querySelector('.proj-section-add').addEventListener('click',e=>{e.stopPropagation();addGroup(p.id);});
+      ph.addEventListener('click',()=>toggleProj(p.id));
+      list.appendChild(ph);
+      if(p.collapsed)return;
+    }
+
+    p.groups.forEach(g=>{
+      const gDiv=document.createElement('div');gDiv.className='group-block';
+      const gRow=document.createElement('div');gRow.className='group-row';
+      gRow.innerHTML=`
+        <div class="item-dot" style="background:${g.color}"></div>
+        <span class="group-chev ${g.collapsed?'':'open'}">▶</span>
+        <input class="group-name-inp" value="${esc(g.name)}">
+        <button class="gadd-btn" title="新增項目">＋</button>
+        <button class="item-del" style="opacity:.4" title="刪除分組">✕</button>
+      `;
+      gRow.querySelector('.item-dot').addEventListener('click',e=>{e.stopPropagation();showColorPopup(e,p.id,g.id,null);});
+      gRow.querySelector('.group-chev').addEventListener('click',e=>{e.stopPropagation();toggleGroup(p.id,g.id);});
+      const ni=gRow.querySelector('.group-name-inp');
+      ni.addEventListener('change',ev=>{g.name=ev.target.value;renderChart();renderSummary();});
+      ni.addEventListener('click',e=>e.stopPropagation());
+      gRow.querySelector('.gadd-btn').addEventListener('click',e=>{e.stopPropagation();addItem(p.id,g.id);});
+      gRow.querySelector('.item-del').addEventListener('click',e=>{e.stopPropagation();if(confirm('刪除此分組?'))delGroup(p.id,g.id);});
+      gDiv.appendChild(gRow);
+
+      if(!g.collapsed){
+        g.items.forEach(item=>{
+          const r=document.createElement('div');r.className='item-row';
+          r.innerHTML=`
+            <div class="item-dot" style="background:${item.color}"></div>
+            <div class="item-name-wrap"><input class="item-name" placeholder="項目名稱" value="${esc(item.name)}"></div>
+            <div class="item-cell"><input placeholder="發單人" value="${esc(item.issuer||'')}"></div>
+            <div class="item-cell"><input placeholder="負責人" value="${esc(item.owner||'')}"></div>
+            <button class="item-del" title="刪除項目">✕</button>
+          `;
+          r.querySelector('.item-dot').addEventListener('click',e=>showColorPopup(e,p.id,g.id,item.id));
+          r.querySelector('.item-name').addEventListener('change',ev=>{item.name=ev.target.value;renderChart();renderSummary();});
+          r.querySelectorAll('.item-cell input')[0].addEventListener('change',ev=>{item.issuer=ev.target.value;});
+          r.querySelectorAll('.item-cell input')[1].addEventListener('change',ev=>{item.owner=ev.target.value;renderSummary();});
+          r.querySelector('.item-del').addEventListener('click',()=>delItem(p.id,g.id,item.id));
+          gDiv.appendChild(r);
+        });
+        const ar=document.createElement('div');ar.className='item-row';ar.style.cursor='pointer';
+        ar.innerHTML=`<span style="color:var(--text-muted);font-size:12px;padding-left:2px">＋ 新增項目</span>`;
+        ar.addEventListener('click',()=>addItem(p.id,g.id));
+        gDiv.appendChild(ar);
+      }
+      list.appendChild(gDiv);
+    });
+
+    // all-view: add group link below each project's groups
+    if(viewMode==='all'&&!p.collapsed){
+      const ar=document.createElement('div');ar.className='item-row';ar.style.cssText='cursor:pointer;padding-left:14px;';
+      ar.innerHTML=`<span style="color:var(--text-muted);font-size:11px">＋ 新增分組至「${esc(p.name)}」</span>`;
+      ar.addEventListener('click',()=>addGroup(p.id));
+      list.appendChild(ar);
+    }
+  });
+}
+
+// ── chart ──
+function renderChart(){
+  const range=getRange();if(!range)return;
+  const sD=parse(range.start),total=diff(range.start,range.end)+1,totalW=total*DAY_W;
+  const today=fmt(new Date());
+  const days=[];
+  for(let i=0;i<total;i++){const d=new Date(sD);d.setDate(d.getDate()+i);days.push({date:fmt(d),dow:d.getDay(),dom:d.getDate(),month:d.getMonth()});}
+
+  document.getElementById('chart-inner').style.width=totalW+'px';
+
+  // header
+  const hdr=document.getElementById('chart-header');hdr.innerHTML='';
+  const mr=document.createElement('div');mr.className='month-row';
+  let mi=0;
+  while(mi<days.length){
+    const m=days[mi].month;let c=0;
+    while(mi+c<days.length&&days[mi+c].month===m)c++;
+    const mc=document.createElement('div');mc.className='month-cell';mc.style.width=(c*DAY_W)+'px';mc.textContent=MONTH_NAMES[m];
+    mr.appendChild(mc);mi+=c;
+  }
+  hdr.appendChild(mr);
+  const dr=document.createElement('div');dr.className='day-row';
+  days.forEach(d=>{
+    const c=document.createElement('div');
+    c.className='day-cell'+(d.dow===0||d.dow===6?' weekend':'')+(d.date===today?' today':'');
+    c.style.width=DAY_W+'px';
+    c.innerHTML=`<span class="day-num">${d.dom}</span><span class="day-name">${DAY_NAMES[d.dow]}</span>`;
+    dr.appendChild(c);
+  });
+  hdr.appendChild(dr);
+
+  const body=document.getElementById('chart-body');body.innerHTML='';
+  const mkGrid=el=>{
+    days.forEach((d,i)=>{
+      const l=document.createElement('div');
+      l.className='grid-line'+(d.dow===0||d.dow===6?' weekend':'')+(d.date===today?' today-line':'');
+      l.style.left=(i*DAY_W)+'px';el.appendChild(l);
+    });
+  };
+
+  const src=viewMode==='all'?projects:(activeP()?[activeP()]:[]);
+
+  src.forEach(p=>{
+    if(viewMode==='all'){
+      const ph=document.createElement('div');ph.className='chart-proj-hd';ph.style.width=totalW+'px';mkGrid(ph);body.appendChild(ph);
+      if(p.collapsed)return;
+    }
+    p.groups.forEach(g=>{
+      const gh=document.createElement('div');gh.className='chart-group-hd';gh.style.width=totalW+'px';mkGrid(gh);body.appendChild(gh);
+      if(!g.collapsed){
+        g.items.forEach((item,itemIdx)=>{
+          const row=document.createElement('div');row.className='chart-item-row';row.style.width=totalW+'px';mkGrid(row);
+          const iS=item.start<range.start?range.start:item.start;
+          const iE=item.end>range.end?range.end:item.end;
+          if(iS<=range.end&&iE>=range.start){
+            const lft=diff(range.start,iS)*DAY_W,wid=(diff(iS,iE)+1)*DAY_W;
+            const bar=document.createElement('div');bar.className='bar-wrap';bar.style.left=lft+'px';bar.style.width=wid+'px';
+            const label=`${esc(item.name)}${item.issuer?' ['+esc(item.issuer)+']':''}${item.owner?' · '+esc(item.owner):''}`;
+            bar.innerHTML=`<div class="bar-inner" style="background:linear-gradient(135deg,${item.color}cc,${item.color}88)"><span class="bar-text">${label}</span></div><div class="bar-resize bar-resize-left"></div><div class="bar-resize bar-resize-right"></div>`;
+            bar.querySelector('.bar-inner').addEventListener('click',e=>{e.stopPropagation();showDatePopup(e,p.id,g.id,item.id,itemIdx);});
+            bar.addEventListener('mousedown',e=>{
+              if(e.target.classList.contains('bar-resize'))return;
+              e.preventDefault();
+              drag={type:'move',pid:p.id,gid:g.id,iid:item.id,itemIdx,startX:e.clientX,oS:item.start,oE:item.end};
+            });
+            bar.querySelectorAll('.bar-resize').forEach((r,ri)=>{
+              r.addEventListener('mousedown',e=>{
+                e.preventDefault();e.stopPropagation();
+                drag={type:'resize',pid:p.id,gid:g.id,iid:item.id,itemIdx,side:ri===0?'left':'right',startX:e.clientX,oS:item.start,oE:item.end};
+              });
+            });
+            row.appendChild(bar);
+          }
+          body.appendChild(row);
+        });
+        const sp=document.createElement('div');sp.className='chart-item-row';sp.style.width=totalW+'px';mkGrid(sp);body.appendChild(sp);
+      }
+    });
+  });
+}
+
+// ── summary ──
+function renderSummary(){
+  const bar=document.getElementById('summary-bar');if(!bar)return;
+  const src=viewMode==='all'?projects:(activeP()?[activeP()]:[]);
+  let html='';
+  src.forEach(p=>{
+    p.groups.forEach(g=>{html+=`<div class="summary-item"><div class="summary-dot" style="background:${g.color}"></div><span>${esc(g.name)}(${g.items.length})</span></div>`;});
+  });
+  if(viewMode==='single'&&activeP()&&activeP().owner)
+    html+=`<span style="margin-left:auto;color:var(--text-dim)">負責人：<strong style="color:var(--text)">${esc(activeP().owner)}</strong></span>`;
+  bar.innerHTML=html||'<span>尚無分組</span>';
+}
+
+// ── drag ──
+document.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  const dd=Math.round((e.clientX-drag.startX)/DAY_W);
+  if(dd===0)return;
+  const p=getP(drag.pid);if(!p)return;
+  const g=p.groups.find(g=>g.id===drag.gid);if(!g)return;
+  const item=g.items.find(i=>i.id===drag.iid);if(!item)return;
+
+  if(drag.type==='move'){
+    item.start=offset(parse(drag.oS),dd);
+    item.end=offset(parse(drag.oE),dd);
+    const actualDd=diff(drag.oS,item.start);
+    if(actualDd!==0){
+      cascadeShift(g,drag.itemIdx,actualDd);
+      drag.oS=item.start;drag.oE=item.end;drag.startX=e.clientX;
+    }
+  } else {
+    if(drag.side==='left'){const ns=offset(parse(drag.oS),dd);if(ns<item.end){item.start=ns;drag.oS=item.start;drag.startX=e.clientX;}}
+    else{const ne=offset(parse(drag.oE),dd);if(ne>item.start){item.end=ne;drag.oE=item.end;drag.startX=e.clientX;}}
+  }
+  renderLeft();renderChart();
+});
+document.addEventListener('mouseup',()=>{drag=null;});
+
+// ── color popup ──
+function showColorPopup(e,pid,gid,iid){
+  e.stopPropagation();closePopups();colorTarget={pid,gid,iid};
+  const p=getP(pid),g=p.groups.find(g=>g.id===gid);
+  const cur=iid?g.items.find(i=>i.id===iid).color:g.color;
+  const pop=document.getElementById('color-popup');pop.innerHTML='';
+  COLORS.forEach(c=>{
+    const sw=document.createElement('div');sw.className='color-swatch'+(c===cur?' active':'');sw.style.background=c;
+    sw.addEventListener('click',ev=>{ev.stopPropagation();applyColor(c);});
+    pop.appendChild(sw);
+  });
+  pop.style.display='flex';pop.style.left=Math.min(e.clientX,window.innerWidth-150)+'px';pop.style.top=Math.min(e.clientY+10,window.innerHeight-180)+'px';
+}
+function applyColor(color){
+  const{pid,gid,iid}=colorTarget;const p=getP(pid),g=p.groups.find(g=>g.id===gid);
+  if(iid)g.items.find(i=>i.id===iid).color=color;
+  else{g.color=color;g.items.forEach(i=>i.color=color);}
+  closePopups();renderAll();
+}
+
+// ── date popup ──
+function showDatePopup(e,pid,gid,iid,itemIdx){
+  e.stopPropagation();closePopups();dateTarget={pid,gid,iid,itemIdx};
+  const p=getP(pid),g=p.groups.find(g=>g.id===gid),item=g.items.find(i=>i.id===iid);
+  document.getElementById('dp-start').value=item.start;
+  document.getElementById('dp-end').value=item.end;
+  const pop=document.getElementById('date-popup');pop.style.display='block';
+  pop.style.left=Math.min(e.clientX,window.innerWidth-250)+'px';
+  pop.style.top=Math.min(e.clientY+10,window.innerHeight-250)+'px';
+}
+function applyDatePopup(){
+  if(!dateTarget)return;
+  const{pid,gid,iid,itemIdx}=dateTarget;
+  const p=getP(pid),g=p.groups.find(g=>g.id===gid),item=g.items.find(i=>i.id===iid);
+  const ns=document.getElementById('dp-start').value,ne=document.getElementById('dp-end').value;
+  const doC=document.getElementById('dp-cascade').checked;
+  if(ns&&ne&&ns<=ne){
+    const ddays=diff(item.start,ns);
+    item.start=ns;item.end=ne;
+    if(doC&&ddays!==0)cascadeShift(g,itemIdx,ddays);
+  }
+  closePopups();renderLeft();renderChart();
+}
+function closePopups(){
+  document.getElementById('color-popup').style.display='none';
+  document.getElementById('date-popup').style.display='none';
+  colorTarget=null;dateTarget=null;
+}
+document.addEventListener('click',closePopups);
+document.getElementById('color-popup').addEventListener('click',e=>e.stopPropagation());
+document.getElementById('date-popup').addEventListener('click',e=>e.stopPropagation());
+
+// ── export ──
+function exportCSV(){
+  const p=activeP();if(!p)return;
+  let csv='專案,分組,項目名稱,發單人,負責人,開始日期,結束日期\n';
+  p.groups.forEach(g=>{g.items.forEach(i=>{csv+=`"${p.name}","${g.name}","${i.name}","${i.issuer||''}","${i.owner||''}","${i.start}","${i.end}"\n`;});});
+  dl(csv,p.name||'甘特圖');
+}
+function exportAllCSV(){
+  let csv='專案,分組,項目名稱,發單人,負責人,開始日期,結束日期\n';
+  projects.forEach(p=>{p.groups.forEach(g=>{g.items.forEach(i=>{csv+=`"${p.name}","${g.name}","${i.name}","${i.issuer||''}","${i.owner||''}","${i.start}","${i.end}"\n`;});});});
+  dl(csv,'所有專案甘特圖');
+}
+function dl(csv,name){
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name+'.csv';a.click();URL.revokeObjectURL(url);
+}
+
+// ── sample data ──
+(function(){
+  const t=new Date(),s0=new Date(t);s0.setDate(1);
+  const e0=new Date(t);e0.setMonth(e0.getMonth()+2);e0.setDate(0);
+  const s=fmt(s0),e=fmt(e0);
+
+  function mk(name,owner,rs,re,pcol,gds){
+    const p={id:npid++,name,owner,rangeStart:rs,rangeEnd:re,color:pcol,groups:[],collapsed:false};
+    gds.forEach(gd=>{
+      const gc=COLORS[p.groups.length%COLORS.length];
+      const g={id:ngid++,name:gd.name,color:gc,collapsed:false,items:[]};
+      gd.items.forEach(id=>{
+        g.items.push({id:niid++,name:id.name,issuer:id.issuer||'',owner:id.owner||'',start:offset(parse(rs),id.s),end:offset(parse(rs),id.e),color:gc});
+      });
+      p.groups.push(g);
+    });
+    projects.push(p);
+  }
+
+  mk('7/14-7/18 美好生活節','IONA',s,e,'#5b8af5',[
+    {name:'KV 視覺',items:[
+      {name:'KV 主視覺設計',issuer:'PM 小花',owner:'IONA',s:2,e:11},
+      {name:'初版 MS 製作',issuer:'PM 小花',owner:'朵苑',s:6,e:19},
+    ]},
+    {name:'LPBN 套品',items:[
+      {name:'L1 副置內頁',issuer:'企劃組',owner:'阿費',s:9,e:21},
+      {name:'L2 賣版票券頁',issuer:'企劃組',owner:'阿費',s:16,e:29},
+    ]},
+    {name:'活動執行',items:[
+      {name:'關關 MISSION',issuer:'',owner:'',s:4,e:23},
+      {name:'廠商自製素材',issuer:'',owner:'',s:13,e:50},
+    ]},
+  ]);
+
+  mk('Q3 品牌行銷','小明',s,offset(parse(e),30),'#f5815b',[
+    {name:'社群內容',items:[
+      {name:'IG 貼文規劃',issuer:'行銷部',owner:'小美',s:0,e:14},
+      {name:'FB 廣告投放',issuer:'行銷部',owner:'小強',s:10,e:35},
+    ]},
+    {name:'線下活動',items:[
+      {name:'場地確認',issuer:'企劃組',owner:'小明',s:5,e:20},
+      {name:'物料製作',issuer:'企劃組',owner:'設計組',s:18,e:40},
+    ]},
+  ]);
+
+  activeId=projects[0].id;
+  renderAll();
+})();
+</script>
+</body>
+</html>
